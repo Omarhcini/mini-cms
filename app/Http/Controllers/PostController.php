@@ -15,22 +15,11 @@ use Illuminate\View\View;
 
 class PostController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('posts.index', [
             'heading' => 'Tous les articles',
-            'posts' => Post::with('user', 'category', 'tags')->latest('id')->paginate(4),
-        ]);
-    }
-
-    public function myPosts(Request $request): View
-    {
-        return view('posts.index', [
-            'heading' => 'Mes articles',
-            'posts' => $request->user()->posts()
-                ->with('user', 'category', 'tags')
-                ->latest('id')
-                ->paginate(4),
+            'posts' => Post::visibleTo($request->user())->with('user', 'category', 'tags')->latest('id')->paginate(4),
         ]);
     }
 
@@ -68,6 +57,8 @@ class PostController extends Controller
 
     public function create(): View
     {
+        Gate::authorize('create', Post::class);
+
         return view('posts.create', [
             'categories' => Category::orderBy('name')->get(),
             'tags' => Tag::orderBy('name')->get(),
@@ -89,6 +80,8 @@ class PostController extends Controller
 
     public function show(Post $post): View
     {
+        Gate::authorize('view', $post);
+
         $post->load('user', 'category', 'tags');
 
         $related = $post->category
@@ -130,6 +123,15 @@ class PostController extends Controller
         return redirect()->route('posts.show', $post)->with('success', 'Article mis à jour.');
     }
 
+    public function destroy(Post $post): RedirectResponse
+    {
+        Gate::authorize('delete', $post);
+
+        $post->delete();
+
+        return redirect()->route('posts.index')->with('success', 'Article supprimé.');
+    }
+
     public function togglePublication(Post $post): RedirectResponse
     {
         Gate::authorize('update', $post);
@@ -142,13 +144,5 @@ class PostController extends Controller
         ]);
 
         return redirect()->route('posts.show', $post)->with('success', $isPublished ? 'Article publié.' : 'Article dépublié.');
-    }
-
-    public function destroy(Post $post): RedirectResponse
-    {
-        Gate::authorize('delete', $post);
-        $post->delete();
-
-        return redirect()->route('posts.index')->with('success', 'Article supprimé.');
     }
 }
