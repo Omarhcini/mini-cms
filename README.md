@@ -6,13 +6,12 @@ Auteur : Omar Hcini, groupe MDW32.
 
 Mini-CMS évoluera au fil du semestre vers une petite plateforme de publication : pages publiques, back-office authentifié, API JSON et tests Pest. Chaque session se termine par un tag Git (`lab-01`, `lab-01b`, puis un tag par session).
 
-## État actuel (tag lab-08)
+## État actuel (tag lab-08b)
 
-- `GET /api/categories` et `GET /api/categories/{category}`, avec le nombre d'articles publiés de chaque catégorie.
-- `GET /api/posts?category=<slug>&tag=<slug>` : filtres par catégorie et par tag, comparaison exacte, slug inconnu refusé (422).
-- `POST /api/login` renvoie un jeton Sanctum ; `POST /api/logout` le révoque.
-- `POST`, `PUT/PATCH` et `DELETE /api/posts` protégés par `auth:sanctum`, avec les mêmes Form Requests et la même `PostPolicy` que le site (401, 403 et 422 en JSON).
-- Tests Pest `ApiReadTest` et `ApiWriteTest`.
+- API JSON en lecture seule des articles, catégories et tags, avec filtres, pagination et Resources.
+- Authentification Sanctum avec jetons Bearer pour créer, modifier et supprimer des articles.
+- Brouillons, rôles, back-office administrateur et autorisations protégés par le middleware, les Gates et `PostPolicy`.
+- Tests Pest couvrant le site, les autorisations et les API en lecture et en écriture.
 
 ## Données de démonstration
 
@@ -59,6 +58,8 @@ Après un clone, reconstruire la base avec `php artisan migrate:fresh --seed`. A
 | GET | `/api/posts/{post}` | `api.posts.show` | `Api\PostController@show` |
 | GET | `/api/categories` | `api.categories.index` | `Api\CategoryController@index` |
 | GET | `/api/categories/{category}` | `api.categories.show` | `Api\CategoryController@show` |
+| GET | `/api/tags` | `api.tags.index` | `Api\TagController@index` |
+| GET | `/api/tags/{tag}` | `api.tags.show` | `Api\TagController@show` |
 | POST | `/api/login` | `api.login` | `Api\AuthController@login` |
 | POST | `/api/logout` | `api.logout` | `Api\AuthController@logout` |
 | POST | `/api/posts` | `api.posts.store` | `Api\PostController@store` |
@@ -210,3 +211,72 @@ Ce que je garderais du kit dans un vrai projet : les écrans, les routes et les 
 ![Postman : POST /api/posts avec un jeton Bearer, onglet Body, réponse 201 Created](screenshots/s14-postman-201.png)
 
 ![Postman : PUT sur l'article d'un autre auteur, réponse 403](screenshots/s14-postman-403.png)
+
+## Description
+
+Mini-CMS est une application Laravel de publication contenant des articles, catégories, tags, comptes utilisateurs et rôles. Elle offre un site web, un back-office administrateur et une API JSON en lecture/écriture.
+
+## Fonctionnalités
+
+- Lecture publique des articles publiés.
+- Création, modification et suppression des articles par les utilisateurs autorisés.
+- Gestion des brouillons, des catégories et des tags.
+- API paginée avec filtres par catégorie et par tag.
+- Authentification Sanctum par jeton Bearer.
+
+## API
+
+### Endpoints
+
+| Méthode | URI | Description |
+|---|---|---|
+| GET | `/api/posts` | Liste paginée des articles publiés |
+| GET | `/api/posts/{post}` | Détail d'un article |
+| POST | `/api/posts` | Créer un article |
+| PUT/PATCH | `/api/posts/{post}` | Modifier un article |
+| DELETE | `/api/posts/{post}` | Supprimer un article |
+| GET | `/api/categories` | Liste des catégories avec le nombre d'articles publiés |
+| GET | `/api/categories/{category}` | Détail d'une catégorie |
+| GET | `/api/tags` | Liste des tags avec le nombre d'articles publiés |
+| GET | `/api/tags/{tag}` | Détail d'un tag |
+| POST | `/api/login` | Obtenir un jeton Sanctum |
+| POST | `/api/logout` | Révoquer le jeton courant |
+
+### Authentification par jeton
+
+Envoyer `Accept: application/json` pour les réponses JSON. Pour une route protégée, envoyer aussi :
+
+```text
+Authorization: Bearer VOTRE_JETON
+```
+
+### Codes d'erreur
+
+- `401` : jeton absent ou invalide.
+- `403` : utilisateur authentifié mais non autorisé.
+- `404` : ressource introuvable.
+- `422` : données invalides ou slug inexistant.
+
+### Exemple curl.exe
+
+```bash
+curl.exe -X POST -H "Accept: application/json" -H "Authorization: Bearer VOTRE_JETON" http://localhost:8000/api/logout
+```
+
+## Comptes de test
+
+Après `php artisan migrate:fresh --seed`, le compte administrateur est `test@example.com` avec le mot de passe `password`. Deux autres comptes auteurs sont créés par la fabrique du seeder ; leurs adresses sont disponibles dans la base.
+
+## Choix d'architecture
+
+### Pourquoi les écritures de l'API passent par PostPolicy
+
+La `PostPolicy` centralise les droits de lecture, modification et suppression. Le site et l'API utilisent donc la même règle : un auteur ne peut gérer que ses articles, tandis qu'un administrateur peut gérer tous les articles. Une modification de la règle s'applique aux deux portes sans duplication.
+
+### Pourquoi preventLazyLoading est activé
+
+`preventLazyLoading` est activé hors production pour détecter immédiatement une relation lue sans chargement anticipé. Une boucle qui affiche un auteur ou une catégorie sans `with()` produit alors une erreur visible au lieu d'une séquence de requêtes N+1 silencieuse.
+
+### Pourquoi l'API utilise des jetons et non la session
+
+Le groupe `api` ne dépend pas d'un cookie de session. Les applications mobiles, scripts et outils comme Postman présentent donc un jeton Bearer à chaque requête. Le jeton peut être révoqué à la déconnexion sans invalider une autre connexion ou appareil.
