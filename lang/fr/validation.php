@@ -25,6 +25,7 @@ return [
     'unique' => 'La valeur du champ :attribute est déjà utilisée.',
     'attributes' => [
         'body' => 'contenu',
+        'category' => 'catégorie',
         'category_id' => 'catégorie',
         'email' => 'adresse e-mail',
         'excerpt' => 'extrait',
@@ -33,6 +34,7 @@ return [
         'password' => 'mot de passe',
         'per_page' => 'nombre par page',
         'slug' => 'slug',
+        'tag' => 'tag',
         'tags' => 'tags',
         'tags.*' => 'tag',
         'title' => 'titre',
